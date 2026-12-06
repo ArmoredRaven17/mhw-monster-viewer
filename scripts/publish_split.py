@@ -218,7 +218,9 @@ def push(doc):
         if not git(root, 'remote', check=False):
             git(root, 'remote', 'add', 'origin', 'https://github.com/%s.git' % full)
         pages_on = gh('api', 'repos/%s/pages' % full, check=False).returncode == 0
-        if not pages_on:
+        if pages_on:
+            allow_branch(full)
+        else:
             pages_on = enable_pages(full)
         print('pushing', full, '...', flush=True)
         subprocess.run(['git', 'push', '-u', 'origin', BRANCH], cwd=root, check=True)
@@ -230,10 +232,24 @@ def push(doc):
 
 
 def enable_pages(full):
+    """Pages on, deployed by GitHub Actions. Turned on while the repo is empty, GitHub's github-pages environment allows
+    only `main` to deploy (2026-12-05: the first runs failed 'Branch "master" is not allowed to deploy to github-pages
+    due to environment protection rules'), so BRANCH is added to its branch policies."""
     r = gh('api', '-X', 'POST', 'repos/%s/pages' % full, '-f', 'build_type=workflow', check=False)
     print('pages on (GitHub Actions):' if r.returncode == 0 else 'pages not on yet:', full,
           '' if r.returncode == 0 else r.stderr.strip()[:200])
+    if r.returncode == 0:
+        allow_branch(full)
     return r.returncode == 0
+
+
+def allow_branch(full):
+    have = gh('api', 'repos/%s/environments/github-pages/deployment-branch-policies' % full,
+              '--jq', '.branch_policies[].name', check=False).stdout.split()
+    if BRANCH not in have:
+        gh('api', '-X', 'POST', 'repos/%s/environments/github-pages/deployment-branch-policies' % full,
+           '-f', 'name=' + BRANCH, '-f', 'type=branch', check=False)
+        print('github-pages environment: %s may deploy' % BRANCH, full)
 
 
 if __name__ == '__main__':
