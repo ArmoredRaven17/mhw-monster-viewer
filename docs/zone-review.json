@@ -1,0 +1,3 @@
+{
+ "_about": "Hit zone slot and part NAMES, given by Raven on review, one monster at a time (the MHGU viewer's file). Read each row's capsules on the render (a row's name draws them, see pickZone in index.html), then name it here. Keyed by monster id: { \"em001_00\": { \"slots\": { \"0\": \"Head\" }, \"parts\": { \"0\": \"Head\" }, \"hide\": { \"3\": \"why\" } } }. Until a slot is named the chart says \"Slot N\" / \"Part N\". The game's internal group names (damage_head_0 ...) show on each row's tooltip as found; they are developer labels, not names."
+}

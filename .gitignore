@@ -1,0 +1,16 @@
+# The motions are published on their own Pages sites (scripts/publish_split.py, docs/motion-sites.json): a Pages site
+# may be no larger than 1 GB, and the motions are 4.4 GB. Locally they stay in docs/poses (hard links to ../conv).
+docs/poses/
+
+# harness output and local tooling (dev/serve.py is tracked)
+dev/shots/
+dev/serve.log
+dev/__pycache__/
+scripts/__pycache__/
+__pycache__/
+.claude/
+
+# scratch / build leftovers
+*.tmp
+Thumbs.db
+.DS_Store
