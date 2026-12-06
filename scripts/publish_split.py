@@ -217,12 +217,23 @@ def push(doc):
             print('created', full)
         if not git(root, 'remote', check=False):
             git(root, 'remote', 'add', 'origin', 'https://github.com/%s.git' % full)
-        r = gh('api', 'repos/%s/pages' % full, check=False)
-        if r.returncode != 0:
-            gh('api', '-X', 'POST', 'repos/%s/pages' % full, '-f', 'build_type=workflow')
-            print('pages on (GitHub Actions):', full)
+        pages_on = gh('api', 'repos/%s/pages' % full, check=False).returncode == 0
+        if not pages_on:
+            pages_on = enable_pages(full)
         print('pushing', full, '...', flush=True)
         subprocess.run(['git', 'push', '-u', 'origin', BRANCH], cwd=root, check=True)
+        if not pages_on:                              # an empty repo may refuse Pages: turn it on now, then deploy
+            if not enable_pages(full):
+                sys.exit('could not turn Pages on for %s' % full)
+            gh('workflow', 'run', 'deploy-pages.yml', '-R', full, '--ref', BRANCH)
+            print('deploy started:', full)
+
+
+def enable_pages(full):
+    r = gh('api', '-X', 'POST', 'repos/%s/pages' % full, '-f', 'build_type=workflow', check=False)
+    print('pages on (GitHub Actions):' if r.returncode == 0 else 'pages not on yet:', full,
+          '' if r.returncode == 0 else r.stderr.strip()[:200])
+    return r.returncode == 0
 
 
 if __name__ == '__main__':
