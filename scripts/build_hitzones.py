@@ -187,10 +187,19 @@ def build(m):
         A = pt(a, cp[6:9])
         B = A if shape == 0 else pt(b if shape == 2 else a, cp[9:12])
         shapes.append((sl, part, A, B, r * SCALE, {a, b} if shape == 2 else {a}))
-    prims = prims_in_viewer_order(js)
+    # THE MODELS BAKED: the body, then each model it wears (monsters.json part `attach`: Zorah Magdaros' volcano
+    # shell), whose primitives number on from the body's. An attached model is in the body's bind space and its
+    # part record's `joints` give the body bone each of its skin joints is (None: not a body bone).
+    models = [(js, bin_, None)]
+    for part in m.get('parts') or []:
+        if part.get('attach'):
+            pjs, pbin = glb_read(os.path.join(DOCS, part['glb'].replace('/', os.sep)))
+            models.append((pjs, pbin, np.array([-1 if j['gid'] is None else j['gid'] for j in part['joints']])))
+    todo = [(mjs, mbin, jmap, mi, pi) for mjs, mbin, jmap in models for mi, pi, ni in prims_in_viewer_order(mjs)]
+    prims = todo
     counts, slot_bytes, part_bytes, used = [], [], [], set()
     vol = np.array([np.pi * r * r * (4 / 3 * r + np.linalg.norm(B - A)) for _, _, A, B, r, _ in shapes]) if shapes else []
-    for mi, pi, ni in prims:
+    for js, bin_, jmap, mi, pi in todo:
         pr = js['meshes'][mi]['primitives'][pi]
         P = acc(js, bin_, pr['attributes']['POSITION']).astype(np.float64)
         n = len(P)
@@ -200,6 +209,8 @@ def build(m):
         Jn = acc(js, bin_, pr['attributes']['JOINTS_0']) if 'JOINTS_0' in pr['attributes'] else np.zeros((n, 4), int)
         Wt = acc(js, bin_, pr['attributes']['WEIGHTS_0']) if 'WEIGHTS_0' in pr['attributes'] else np.ones((n, 4))
         dom = Jn[np.arange(n), np.argmax(Wt, axis=1)]
+        if jmap is not None:
+            dom = jmap[dom]                # the attached model's joint -> the body's
         D = np.stack([seg_dist(P, A, B) - r for _, _, A, B, r, _ in shapes], axis=1)      # n x shapes
         inside = D <= 0
         on_dom = np.stack([np.isin(dom, list(bs)) for *_, bs in shapes], axis=1)

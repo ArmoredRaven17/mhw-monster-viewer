@@ -31,6 +31,7 @@ sys.path.insert(0, os.path.join(EXTRACT, 'tools'))
 from glbtools import glb_read, glb_write, joints_of, bone_nodes
 import emnote
 import gmd
+import mod3
 import mpi
 
 CONV = os.path.join(EXTRACT, 'conv', 'monster')
@@ -43,6 +44,38 @@ KEY_RE = re.compile(r'^(ems?)(\d{3})_(\d{2})$')
 # barrels"); the game text names none of them. LEFT OUT of the viewer (Raven, 2026-12-05: "Remove objects, this is a
 # monster viewer not a model viewer"): not built, and dropped from monsters.json. Their converted models stay in conv\.
 OBJECTS = {'ems062'}
+
+
+# ATTACHED MODELS (2026-12-07). A model folder's other .mod3 files are loose pieces -- a cut tail, a thrown rock --
+# and the page keeps them out of sight (`parts`). These are not: they are worn by the body, drawn with it and moved
+# by its bones (monsters.json part `attach`, with the part's `joints` renumbered to the body's bones: attach_joints).
+#   em106_00 kazan  Zorah Magdaros' volcano shell (kazan = volcano). READ: 157 of its 162 bone ids are the body's;
+#                   every drawn vertex hangs on bones 190-194, whose bind matrices are the body's to the last digit;
+#                   the collision file's hurt groups damage_shell_all / _kakouLeft / _kakouRight (the shell and its
+#                   two vents) hang on those same body bones, where the shell's meshes are. INFERRED: that the game
+#                   draws it on the body at all times (the code that mounts it is not read; it is two thirds of the
+#                   monster's vertices and the body has no back under it).
+ATTACHED = {('em106_00', 'kazan'): 'the volcano shell: its vertices hang on the body’s own bones 190-194 (same bone '
+                                   'ids and bind matrices), where the collision file puts the shell’s hit zones'}
+
+
+def attach_joints(man, part):
+    """An attached piece's skin joints as the page's joint table, addressed by the BODY's bone index (the body's
+    nodes are "<index>:<index>", so that index is its global id): a piece bone takes the body bone with the same
+    MOD3 bone id where their bind-pose world matrices agree (0.01 cm); any other is left undriven (gid None) and
+    rides its parent. Returns (joints, n matched, n of the piece's bones)."""
+    raw = os.path.join(EXTRACT, 'raw')
+    body = mod3.Mod3(os.path.join(raw, man['models']['model']['source']['mod3'].replace('/', os.sep)))
+    piece = mod3.Mod3(os.path.join(raw, man['models'][part]['source']['mod3'].replace('/', os.sep)))
+    bw, pw = np.asarray(body.world()), np.asarray(piece.world())
+    by_id = {b['id']: i for i, b in enumerate(body.bones)}
+    out, hit = [], 0
+    for i, b in enumerate(piece.bones):
+        j = by_id.get(b['id'])
+        ok = j is not None and float(np.abs(pw[i] - bw[j]).max()) < 0.01
+        hit += ok
+        out.append({'gid': j if ok else None, 'leaf': True})
+    return out, hit, len(piece.bones)
 
 
 def drop_objects(mons):
@@ -214,10 +247,10 @@ def spawn_geometry(js, bin_):
             lo, hi = gz.get(x.get('group', 0), (1e9, -1e9))
             gz[x.get('group', 0)] = (min(lo, float(P[:, 2].min())), max(hi, float(P[:, 2].max())))
     if not cs:
-        return None, gz
+        return None, gz, 0.0
     c, w = np.concatenate(cs), np.concatenate(ws)
     bulk = (c * w[:, None]).sum(0) / max(w.sum(), 1e-12)
-    return [round(float(v), 3) for v in bulk], gz
+    return [round(float(v), 3) for v in bulk], gz, float(w.sum())
 
 
 ICONS_RAW = os.path.join(EXTRACT, 'raw', 'ui', 'note', 'tex', 'micon')
@@ -412,6 +445,14 @@ def repack(key, src_glb, dst_glb, jobs):
                     # which of the mask's channels (R G B A) mark anything: the page shows a weight for those only
                     im = Image.open(png).convert('RGBA')
                     ex['partsUsed'] = [c for c in range(4) if im.getchannel(c).getextrema()[1] > 127]
+        # the Landscape_Mt layers (Zorah Magdaros' shell; convert.py LAND_TYPE, render/monster.js landBlend)
+        land = ex.get('land')
+        if isinstance(land, dict):
+            for slot in list(land):
+                png = os.path.join(folder, land[slot].replace('/', os.sep))
+                job = (png, 'normal' if slot.startswith('normal') else 'albedo')
+                jobs.append(job)
+                pending.append((land, slot, job))
     for k in ('images', 'textures', 'samplers'):
         js.pop(k, None)
     # the page shows and hides the damage overlays itself: open on the scene that carries them
@@ -432,8 +473,8 @@ def repack(key, src_glb, dst_glb, jobs):
     verts = sum(js['accessors'][p['attributes']['POSITION']]['count']
                 for m in js.get('meshes', []) for p in m['primitives'])
     tris = sum(js['accessors'][p['indices']]['count'] // 3 for m in js.get('meshes', []) for p in m['primitives'])
-    bulk, gz = spawn_geometry(js, bin_)
-    rec = {'bulk': bulk, '_gz': gz, 'joints': joints_of(js), 'bones': sum(1 for n in js['nodes'] if re.match(r'^\d+:\d+$', n.get('name', ''))),
+    bulk, gz, area = spawn_geometry(js, bin_)
+    rec = {'bulk': bulk, '_gz': gz, '_area': area, 'joints': joints_of(js), 'bones': sum(1 for n in js['nodes'] if re.match(r'^\d+:\d+$', n.get('name', ''))),
            'verts': verts, 'tris': tris, 'meshes': len(js.get('meshes', [])), 'materials': len(js.get('materials', [])),
            'meshGroups': [groups[k] for k in sorted(groups)]}
     return js, bin_, pending, rec
@@ -488,9 +529,9 @@ def main():
             rel = 'models/monsters/%s.glb' % (key if part == 'model' else key + '_' + part)
             js, bin_, pending, rec = repack(key, src, os.path.join(DOCS, rel), jobs)
             rec['glb'] = rel
-            gz = rec.pop('_gz')
+            gz, area = rec.pop('_gz'), rec.pop('_area')
             if part == 'model':
-                body_gz = gz
+                body_gz, body_area = gz, area
                 e.update(rec)
                 e['boneNodes'] = bone_nodes(js)
             else:
@@ -498,6 +539,16 @@ def main():
                 cf = cut_from(body_gz) if part == 'tail' else None
                 if cf is not None:
                     rec['cutFrom'] = cf
+                if (key, part) in ATTACHED:
+                    rec['joints'], hit, n = attach_joints(man, part)
+                    rec['attach'] = True
+                    rec['attachWhy'] = ATTACHED[(key, part)]
+                    print('  %s %s: attached, %d of its %d bones are the body’s' % (key, part, hit, n))
+                    # the bulk point is the whole monster's: the body's and the piece's centroids by their areas
+                    if e.get('bulk') and rec.get('bulk') and body_area + area > 0:
+                        e['bulk'] = [round((a * body_area + b * area) / (body_area + area), 3)
+                                     for a, b in zip(e['bulk'], rec['bulk'])]
+                        body_area += area
                 e['parts'].append(rec)
             built.append((js, bin_, pending, os.path.join(DOCS, rel)))
         e['lists'] = publish_motions(key)

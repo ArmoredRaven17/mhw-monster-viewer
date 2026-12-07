@@ -1386,7 +1386,8 @@ function shiftWorld(dx, dz){
   world.position.x += dx; world.position.z += dz;
   world.updateMatrixWorld();
   const s = world.scale.x || 1;
-  for (const [k, g] of Object.entries(mounted)) if (k !== 'main'){ g.position.x -= dx / s; g.position.z -= dz / s; }
+  // (an attached model -- Zorah Magdaros' shell -- is on the body and goes with it)
+  for (const [k, g] of Object.entries(mounted)) if (k !== 'main' && !g.userData.attached){ g.position.x -= dx / s; g.position.z -= dz / s; }
 }
 // the playing clip's pass, sampled from its first frame to its last with the hip free; returns the first frame's
 // in-loop travel, and leaves the clip at its start
@@ -2903,7 +2904,11 @@ function paintAbout(){
     ['Materials', monsterMats.length],
     ['Mesh groups', (e.meshGroups || []).map(g => g.id).join(', ')],
   ];
-  if ((e.parts || []).length) rows.push(['Severed parts', e.parts.map(p => p.name).join(', ')]);
+  const worn = (e.parts || []).filter(p => p.attach), loose = (e.parts || []).filter(p => !p.attach);
+  // a model the body wears (Zorah Magdaros' volcano shell): its own file, drawn on the body's bones
+  for (const p of worn) rows.push(['Attached model', p.name + ' (' + p.verts.toLocaleString() + ' vertices, ' + p.meshes +
+                                   ' meshes): ' + (p.attachWhy || 'worn by the body')]);
+  if (loose.length) rows.push(['Severed parts', loose.map(p => p.name).join(', ')]);
   infoList(monAbout, rows);
 }
 // Every readout in the app goes through here, so they all wrap the same way and none of them
@@ -2964,7 +2969,7 @@ function buildGroups(){
     sel.onchange = () => { state.parts[k] = +sel.value; applyPartState(); if ((e.parts || []).some(p => p.cutFrom === g.id)) placeParts(); saveState(); };
     row.appendChild(lab); row.appendChild(sel); monGroupsEl.appendChild(row);
   }
-  monTailRow.hidden = !(e && (e.parts || []).length);
+  monTailRow.hidden = !(e && (e.parts || []).some(p => !p.attach));
   monTail.checked = state.tail;
   buildSlime();
 }
@@ -3030,7 +3035,10 @@ function applyPartState(){
     const g = mounted[p.name];
     if (!g) continue;
     applyMeshGroups(g, new Set(), fxOn);
-    g.visible = !!state.tail || (p.cutFrom != null && off.has(p.cutFrom));
+    // AN ATTACHED MODEL IS PART OF THE MONSTER (monsters.json part `attach`; build_viewer.py ATTACHED): Zorah
+    // Magdaros' volcano shell is a second model on the body's own bones, so it is always drawn, where the bones
+    // put it. Its mesh groups have no Parts rows yet (they number apart from the body's).
+    g.visible = p.attach ? true : (!!state.tail || (p.cutFrom != null && off.has(p.cutFrom)));
   }
   for (const g of Object.values(mounted)) setUndefinedMaterialVisible(g, state.undef);
   applyEffects();
@@ -3145,7 +3153,19 @@ async function mount(){
     lastInLoop.set(0, 0, 0);
     forgetTravel();
     world.add(main); mounted.main = main;
-    for (const [name, g] of extra){ world.add(g); mounted[name] = g; }
+    // an attached model's meshes number on from the body's, so the hit-zone bake can address both
+    // (hitzones/<id>.bin holds the body's primitives, then each attached model's)
+    let primBase = 0;
+    main.traverse(o => { if (o.isMesh || o.isSkinnedMesh) primBase++; });
+    for (const [name, g] of extra){
+      world.add(g); mounted[name] = g;
+      const p = (e.parts || []).find(q => q.name === name);
+      g.userData.attached = !!(p && p.attach);
+      if (!g.userData.attached) continue;
+      let n = 0;
+      g.traverse(o => { if (o.isMesh || o.isSkinnedMesh){ o.userData.prim += primBase; n++; } });
+      primBase += n;
+    }
     applySize();
     // (after applySize: the offset is in scene metres, so it takes the size multiplier)
     const bulk = Array.isArray(e.bulk) ? e.bulk : [0, 0, 0];
@@ -3841,7 +3861,11 @@ async function play(){
 // ATTACHED one already follows the body because attachPiece binds it to the body's own bones -- handing it to the
 // driver as well would lay its bones a second time. A SHED piece is a prop on the ground and keeps its bind pose.
 // (MHGU's pieces carry no skin, which is why it could pass them all.)
-function poseRoots(){ return mounted.main ? [mounted.main] : []; }
+// the body, and the models it wears: an attached model's joint table is numbered by the body's bones
+// (build_viewer.py attach_joints), so the driver lays its bones where the body's are
+function poseRoots(){
+  return mounted.main ? [mounted.main, ...Object.keys(mounted).filter(k => k !== 'main' && mounted[k].userData.attached).map(k => mounted[k])] : [];
+}
 
 // ---- animation transport ------------------------------------------------------------------
 // MHFU's motions run at 60 frames a second: the game adds a motion's step (2.0) to its frame once per 30 Hz

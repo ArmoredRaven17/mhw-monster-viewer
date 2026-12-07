@@ -47,6 +47,7 @@ function texturesOf(roots){
       uniforms(m.uniforms);
       uniforms((m.userData || {}).u);              // material.js's own uniform block (uEnv, uSpec)
       uniforms(((m.userData || {}).state || {}).u);  // the slime's maps (stateBlend)
+      uniforms(((m.userData || {}).land || {}).u);   // the landscape layers (landBlend)
     }
   });
   return out;
@@ -209,6 +210,82 @@ uniform float uCover, uBaseEm, uTime;
   totalEmissiveRadiance += uBaseEm > 0.5 ? sEm * diffuseColor.rgb : sEm;`);
   };
 }
+// ---- the landscape blend: the rock of Zorah Magdaros' shell ----------------------------------
+// READ FROM THE GAME'S OWN SHADER (2026-12-07): the Landscape_Mt pixel shader of system/shader/ShaderPackage.sdf,
+// disassembled (MHW-Extract\tools\shdis.py CBMhMaterialLandscapeLocal 4). The material is a base layer (tAlbedoMap,
+// tNormalMap, tRMTMap) and three more (tAlbedoBlendMapR/G/B, tNormalBlendMapR/G/B ...), and THE VERTEX COLOUR IS THE
+// MIX, not a colour: its red, green and blue are how much of layer R, G and B a vertex takes. Per texel, for a layer
+// with albedo L (sampled at uv x fUVTransformC/D/E.zw + .xy) and vertex colour channel v:
+//     t = L.a x v
+//     h = 1 where fBlendHeightMin and fBlendHeightMax are both 0, else with x = 1 - (base tRMTMap).a and
+//         mid = (min + max) / 2:  h = min(smoothstep(min, mid, x), 1 - smoothstep(mid, max, x))
+//     w = t x (h + t x (1 - h))
+// and the albedo (all four channels) and the tangent-space normal go base -> R -> G -> B, each a mix by its w.
+// The shell's two materials have min 0.5, max 1.0. Drawn as three.js draws a vertex colour -- multiplied into the
+// albedo -- nine tenths of the rock came out black (the weights are 0 there) and the rest green and blue.
+// NOT DRAWN: the layers' RMT and emissive (lava glow) maps, the detail normal, the wet blend (bSpecialBlend), as
+// nothing else of the game's lighting is. A mesh of the material with no vertex colours takes the base alone
+// (INFERRED: an input the vertex buffer lacks reads 0).
+function landBlend(mat, x, jobs){
+  const cb = x.mrl.cb, L = x.land;
+  const v4 = a => new THREE.Vector4(...(Array.isArray(a) && a.length === 4 ? a : [0, 0, 1, 1]));
+  const has = k => (L[k] ? 1 : 0);
+  const u = {
+    tLandR: { value: null }, tLandG: { value: null }, tLandB: { value: null },
+    tLandNR: { value: null }, tLandNG: { value: null }, tLandNB: { value: null }, tLandRmt: { value: null },
+    uLandUvR: { value: v4(cb.fUVTransformC) }, uLandUvG: { value: v4(cb.fUVTransformD) }, uLandUvB: { value: v4(cb.fUVTransformE) },
+    uLandH: { value: new THREE.Vector2(+cb.fBlendHeightMin || 0, +cb.fBlendHeightMax || 0) },
+    uLandOn: { value: new THREE.Vector3(has('albedoR'), has('albedoG'), has('albedoB')) },
+    uLandNOn: { value: new THREE.Vector3(has('normalR'), has('normalG'), has('normalB')) },
+    uLandRmt: { value: has('rmt') },
+  };
+  mat.userData.land = { u };
+  for (const [slot, key, lin] of [['albedoR', 'tLandR', false], ['albedoG', 'tLandG', false], ['albedoB', 'tLandB', false],
+                                  ['normalR', 'tLandNR', true], ['normalG', 'tLandNG', true], ['normalB', 'tLandNB', true],
+                                  ['rmt', 'tLandRmt', true]])
+    if (L[slot]) jobs.push(getTexture(L[slot], lin ? { linear: true } : {}).then(t => { u[key].value = t; }));
+  mat.customProgramCacheKey = () => 'land';
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, u);
+    sh.fragmentShader = `uniform sampler2D tLandR, tLandG, tLandB, tLandNR, tLandNG, tLandNB, tLandRmt;
+uniform vec4 uLandUvR, uLandUvG, uLandUvB;
+uniform vec2 uLandH;
+uniform vec3 uLandOn, uLandNOn;
+uniform float uLandRmt;
+vec3 landW = vec3(0.0);
+` + sh.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>
+#if defined( USE_COLOR ) && defined( USE_MAP )
+  {
+    float lH = 1.0;
+    if (uLandH.x != 0.0 || uLandH.y != 0.0){
+      float lX = 1.0 - (uLandRmt > 0.5 ? texture2D(tLandRmt, vMapUv).a : 1.0);
+      float lMid = uLandH.x + (uLandH.y - uLandH.x) * 0.5;
+      lH = min(smoothstep(uLandH.x, lMid, lX), 1.0 - smoothstep(lMid, uLandH.y, lX));
+    }
+    vec4 lR = texture2D(tLandR, vMapUv * uLandUvR.zw + uLandUvR.xy);
+    vec4 lG = texture2D(tLandG, vMapUv * uLandUvG.zw + uLandUvG.xy);
+    vec4 lB = texture2D(tLandB, vMapUv * uLandUvB.zw + uLandUvB.xy);
+    vec3 lT = vec3(lR.a, lG.a, lB.a) * vColor.rgb * uLandOn;
+    landW = lT * (lH + lT * (1.0 - lH));
+    diffuseColor = mix(diffuseColor, lR, landW.x);
+    diffuseColor = mix(diffuseColor, lG, landW.y);
+    diffuseColor = mix(diffuseColor, lB, landW.z);
+  }
+#endif`)
+      // the vertex colour is the mix above, never a tint
+      .replace('#include <color_fragment>', '')
+      .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace(
+        'vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;',
+        `vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
+	#if defined( USE_COLOR ) && defined( USE_MAP )
+	if (uLandNOn.x > 0.5) mapN = mix(mapN, texture2D(tLandNR, vNormalMapUv * uLandUvR.zw + uLandUvR.xy).xyz * 2.0 - 1.0, landW.x);
+	if (uLandNOn.y > 0.5) mapN = mix(mapN, texture2D(tLandNG, vNormalMapUv * uLandUvG.zw + uLandUvG.xy).xyz * 2.0 - 1.0, landW.y);
+	if (uLandNOn.z > 0.5) mapN = mix(mapN, texture2D(tLandNB, vNormalMapUv * uLandUvB.zw + uLandUvB.xy).xyz * 2.0 - 1.0, landW.z);
+	#endif`));
+  };
+}
+
 // the state-blend materials of a mounted model (the Parts panel's slime weights write their uniforms)
 export function stateMaterials(root){
   const out = [];
@@ -264,6 +341,12 @@ export async function loadMonster(rec, ctx){
         // a body material whose type's state blend is read (the slime, above); not on the overlay layers
         if (STATE_KIND[mrl.type] && mrl.cb && !mrl.blend && x.parts && x.blend) stateBlend(mat, x, jobs);
       }
+      // A VERTEX COLOUR IS SHADER DATA, NEVER A TINT. GLTFLoader turns vertexColors on wherever a mesh carries
+      // COLOR_0 and three.js then multiplies the albedo by it. In MHW it is the landscape material's layer mix
+      // (landBlend, READ) and, on the lava's Flow_Dir_Mt, something that shader reads (not decoded); the player
+      // models' hair shader reads it as data too (the Armor Viewer). Only the landscape material keeps it.
+      if (mrl.type === 'Landscape_Mt' && x.land && mrl.cb && mat.isMeshStandardMaterial) landBlend(mat, x, jobs);
+      else mat.vertexColors = false;
       mat.wireframe = !!(ctx && ctx.wire);
       if (x.albedo && mat.userData.layer !== 'sphere') jobs.push(getTexture(x.albedo).then(t => { mat.map = t; mat.needsUpdate = true; }));
       if (x.normal && mat.userData.layer !== 'sphere') jobs.push(getTexture(x.normal, { linear: true }).then(t => { mat.normalMap = t; mat.needsUpdate = true; }));

@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generated": "2026-12-05T20:43:51",
+ "generated": "2026-12-07T01:13:23",
  "_about": {
   "rom": "Models, skeletons, materials, textures and names are read from the PC game files (MH World, Iceborne) by MHW-Extract\\tools: own Oodle Kraken decoder, PKG/MOD3/MRL3/TEX/GMD readers. Names are em_names_eng.gmd, label EMnnn / EMnnn_vv per model folder; icons are the Hunter’s Notes icons, ui/note/tex/micon/<emNNN[_VV]>_ID.tex. Species: speciesIdx is the species code of the folder’s Hunter’s Notes record (common/note/em_note.emi, keyed by the internal id in data/*.dtt_bsc); the names are cm_note_eng.gmd NOTE_EM_SPECIES_*.",
   "inferred": "Units are centimetres (x0.01 to metres); skin weights 1 - sum unclamped; the damage-overlay meshes are the ones whose mesh flag bit 1 is clear; the normal map green flip; a tail piece cutFrom (group 100 at the back of the body); which species name each code is (the monsters’ own descriptions for codes 0-5; codes 8 and 16, Rajang and Leshen, by the series’ classes), and a folder with no dtt_bsc (em023_05, em127_01) taking its _00 folder’s species. bulk is a viewer construct: the area-weighted centroid of the spawn meshes, put at the grid centre. Motions: the LMT key encodings (checked: unit quaternions, key 0 = the track reference), quaternions used as stored, 60 frames a second. See MHW-Extract\\CLAUDE.md. Folders whose own label is not in the text take the text entry of their internal id (dtt_bsc): string 2 x id, 2 x id + 4 from id 61 (fits all 89 folders named by label; no table found in the exe).",
@@ -302039,26 +302039,6 @@
        "leaf": true
       },
       {
-       "gid": 4,
-       "leaf": true
-      },
-      {
-       "gid": 5,
-       "leaf": true
-      },
-      {
-       "gid": 6,
-       "leaf": true
-      },
-      {
-       "gid": 7,
-       "leaf": true
-      },
-      {
-       "gid": 8,
-       "leaf": true
-      },
-      {
        "gid": 9,
        "leaf": true
       },
@@ -302068,102 +302048,6 @@
       },
       {
        "gid": 11,
-       "leaf": true
-      },
-      {
-       "gid": 12,
-       "leaf": true
-      },
-      {
-       "gid": 13,
-       "leaf": true
-      },
-      {
-       "gid": 14,
-       "leaf": true
-      },
-      {
-       "gid": 15,
-       "leaf": true
-      },
-      {
-       "gid": 16,
-       "leaf": true
-      },
-      {
-       "gid": 17,
-       "leaf": true
-      },
-      {
-       "gid": 18,
-       "leaf": true
-      },
-      {
-       "gid": 19,
-       "leaf": true
-      },
-      {
-       "gid": 20,
-       "leaf": true
-      },
-      {
-       "gid": 21,
-       "leaf": true
-      },
-      {
-       "gid": 22,
-       "leaf": true
-      },
-      {
-       "gid": 23,
-       "leaf": true
-      },
-      {
-       "gid": 24,
-       "leaf": true
-      },
-      {
-       "gid": 25,
-       "leaf": true
-      },
-      {
-       "gid": 26,
-       "leaf": true
-      },
-      {
-       "gid": 27,
-       "leaf": true
-      },
-      {
-       "gid": 28,
-       "leaf": true
-      },
-      {
-       "gid": 29,
-       "leaf": true
-      },
-      {
-       "gid": 30,
-       "leaf": true
-      },
-      {
-       "gid": 31,
-       "leaf": true
-      },
-      {
-       "gid": 32,
-       "leaf": true
-      },
-      {
-       "gid": 33,
-       "leaf": true
-      },
-      {
-       "gid": 34,
-       "leaf": true
-      },
-      {
-       "gid": 35,
        "leaf": true
       },
       {
@@ -302199,15 +302083,23 @@
        "leaf": true
       },
       {
-       "gid": 44,
+       "gid": null,
        "leaf": true
       },
       {
-       "gid": 45,
+       "gid": null,
        "leaf": true
       },
       {
-       "gid": 46,
+       "gid": null,
+       "leaf": true
+      },
+      {
+       "gid": null,
+       "leaf": true
+      },
+      {
+       "gid": null,
        "leaf": true
       },
       {
@@ -302232,94 +302124,6 @@
       },
       {
        "gid": 52,
-       "leaf": true
-      },
-      {
-       "gid": 53,
-       "leaf": true
-      },
-      {
-       "gid": 54,
-       "leaf": true
-      },
-      {
-       "gid": 55,
-       "leaf": true
-      },
-      {
-       "gid": 56,
-       "leaf": true
-      },
-      {
-       "gid": 57,
-       "leaf": true
-      },
-      {
-       "gid": 58,
-       "leaf": true
-      },
-      {
-       "gid": 59,
-       "leaf": true
-      },
-      {
-       "gid": 60,
-       "leaf": true
-      },
-      {
-       "gid": 61,
-       "leaf": true
-      },
-      {
-       "gid": 62,
-       "leaf": true
-      },
-      {
-       "gid": 63,
-       "leaf": true
-      },
-      {
-       "gid": 64,
-       "leaf": true
-      },
-      {
-       "gid": 65,
-       "leaf": true
-      },
-      {
-       "gid": 66,
-       "leaf": true
-      },
-      {
-       "gid": 67,
-       "leaf": true
-      },
-      {
-       "gid": 68,
-       "leaf": true
-      },
-      {
-       "gid": 69,
-       "leaf": true
-      },
-      {
-       "gid": 70,
-       "leaf": true
-      },
-      {
-       "gid": 71,
-       "leaf": true
-      },
-      {
-       "gid": 72,
-       "leaf": true
-      },
-      {
-       "gid": 73,
-       "leaf": true
-      },
-      {
-       "gid": 74,
        "leaf": true
       },
       {
@@ -302355,39 +302159,27 @@
        "leaf": true
       },
       {
-       "gid": 83,
+       "gid": null,
        "leaf": true
       },
       {
-       "gid": 84,
+       "gid": null,
        "leaf": true
       },
       {
-       "gid": 85,
+       "gid": null,
        "leaf": true
       },
       {
-       "gid": 86,
+       "gid": null,
        "leaf": true
       },
       {
-       "gid": 87,
+       "gid": null,
        "leaf": true
       },
       {
-       "gid": 88,
-       "leaf": true
-      },
-      {
-       "gid": 89,
-       "leaf": true
-      },
-      {
-       "gid": 90,
-       "leaf": true
-      },
-      {
-       "gid": 91,
+       "gid": null,
        "leaf": true
       },
       {
@@ -302436,18 +302228,6 @@
       },
       {
        "gid": 103,
-       "leaf": true
-      },
-      {
-       "gid": 104,
-       "leaf": true
-      },
-      {
-       "gid": 105,
-       "leaf": true
-      },
-      {
-       "gid": 106,
        "leaf": true
       },
       {
@@ -302599,11 +302379,11 @@
        "leaf": true
       },
       {
-       "gid": 144,
+       "gid": null,
        "leaf": true
       },
       {
-       "gid": 145,
+       "gid": null,
        "leaf": true
       },
       {
@@ -302669,13 +302449,233 @@
       {
        "gid": 161,
        "leaf": true
+      },
+      {
+       "gid": 162,
+       "leaf": true
+      },
+      {
+       "gid": 163,
+       "leaf": true
+      },
+      {
+       "gid": 164,
+       "leaf": true
+      },
+      {
+       "gid": 165,
+       "leaf": true
+      },
+      {
+       "gid": 166,
+       "leaf": true
+      },
+      {
+       "gid": 167,
+       "leaf": true
+      },
+      {
+       "gid": 168,
+       "leaf": true
+      },
+      {
+       "gid": 169,
+       "leaf": true
+      },
+      {
+       "gid": 170,
+       "leaf": true
+      },
+      {
+       "gid": 171,
+       "leaf": true
+      },
+      {
+       "gid": 172,
+       "leaf": true
+      },
+      {
+       "gid": 173,
+       "leaf": true
+      },
+      {
+       "gid": 174,
+       "leaf": true
+      },
+      {
+       "gid": 176,
+       "leaf": true
+      },
+      {
+       "gid": 177,
+       "leaf": true
+      },
+      {
+       "gid": 178,
+       "leaf": true
+      },
+      {
+       "gid": 179,
+       "leaf": true
+      },
+      {
+       "gid": 180,
+       "leaf": true
+      },
+      {
+       "gid": 181,
+       "leaf": true
+      },
+      {
+       "gid": 182,
+       "leaf": true
+      },
+      {
+       "gid": 183,
+       "leaf": true
+      },
+      {
+       "gid": 184,
+       "leaf": true
+      },
+      {
+       "gid": 185,
+       "leaf": true
+      },
+      {
+       "gid": 186,
+       "leaf": true
+      },
+      {
+       "gid": 187,
+       "leaf": true
+      },
+      {
+       "gid": 188,
+       "leaf": true
+      },
+      {
+       "gid": 189,
+       "leaf": true
+      },
+      {
+       "gid": 190,
+       "leaf": true
+      },
+      {
+       "gid": 191,
+       "leaf": true
+      },
+      {
+       "gid": 192,
+       "leaf": true
+      },
+      {
+       "gid": 193,
+       "leaf": true
+      },
+      {
+       "gid": 194,
+       "leaf": true
+      },
+      {
+       "gid": 195,
+       "leaf": true
+      },
+      {
+       "gid": 196,
+       "leaf": true
+      },
+      {
+       "gid": 197,
+       "leaf": true
+      },
+      {
+       "gid": 198,
+       "leaf": true
+      },
+      {
+       "gid": 199,
+       "leaf": true
+      },
+      {
+       "gid": 200,
+       "leaf": true
+      },
+      {
+       "gid": 201,
+       "leaf": true
+      },
+      {
+       "gid": 202,
+       "leaf": true
+      },
+      {
+       "gid": 203,
+       "leaf": true
+      },
+      {
+       "gid": 204,
+       "leaf": true
+      },
+      {
+       "gid": 205,
+       "leaf": true
+      },
+      {
+       "gid": null,
+       "leaf": true
+      },
+      {
+       "gid": null,
+       "leaf": true
+      },
+      {
+       "gid": null,
+       "leaf": true
+      },
+      {
+       "gid": null,
+       "leaf": true
+      },
+      {
+       "gid": null,
+       "leaf": true
+      },
+      {
+       "gid": null,
+       "leaf": true
+      },
+      {
+       "gid": 219,
+       "leaf": true
+      },
+      {
+       "gid": 220,
+       "leaf": true
+      },
+      {
+       "gid": 221,
+       "leaf": true
+      },
+      {
+       "gid": 222,
+       "leaf": true
+      },
+      {
+       "gid": 223,
+       "leaf": true
+      },
+      {
+       "gid": 224,
+       "leaf": true
       }
      ],
      "bones": 162,
      "verts": 426072,
      "tris": 611240,
      "meshes": 94,
-     "materials": 28,
+     "materials": 61,
      "meshGroups": [
       {
        "id": 200,
@@ -302699,13 +302699,15 @@
       }
      ],
      "glb": "models/monsters/em106_00_kazan.glb",
-     "name": "kazan"
+     "name": "kazan",
+     "attach": true,
+     "attachWhy": "the volcano shell: its vertices hang on the body’s own bones 190-194 (same bone ids and bind matrices), where the collision file puts the shell’s hit zones"
     }
    ],
    "bulk": [
-    -0.003,
-    -6.716,
-    3.693
+    1.061,
+    10.332,
+    -16.136
    ],
    "joints": [
     {
